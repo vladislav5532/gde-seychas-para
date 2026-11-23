@@ -1,42 +1,113 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Где сейчас пара</title>
+    <title>Где сейчас пара?</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <header class="app-header">
-        <h1>Где сейчас пара?</h1>
-        <nav class="floor-switcher">
-            <button>1 этаж</button>
-            <button>2 этаж</button>
-            <button>3 этаж</button>
-        </nav>
-    </header>
-    <main>
-        <aside class="controls">
-            <label><input type="checkbox">Только свободные</label>
-            <input type="text" placeholder="Поиск аудитории...">
-        </aside>
 
-        <section class="map-wrapper">
-  <svg id="floor-plan" viewBox="0 0 800 600">
-    <rect x="0" y="0" width="800" height="600" fill="#fafafa"/>
-    <circle cx="85" cy="85" r="8" fill="#22c55e"/>
-    <circle cx="185" cy="85" r="8" fill="#22c55e"/>
-    <circle cx="285" cy="85" r="8" fill="#ef4444"/>
-    <circle cx="385" cy="85" r="8" fill="#22c55e"/>
-  </svg>
-</section>
+    <header class="app-header">
+        <div class="brand">
+            <div class="logo">GRSU</div>
+            <div class="brand-text">
+                <h1>GRSU</h1>
+                
+            </div>
+        </div>
+        <div class="header-icons">
+            <button class="icon-btn auth-icon" id="auth-btn" title="Войти">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+                </svg>
+            </button>
+            <button class="icon-btn active-icon" id="nav-home" title="Главная">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </button>
+            <button class="icon-btn hidden" id="nav-map" title="Карта">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <section id="home-view" class="view-section">
+            <div class="buildings-grid">
+                <div class="building-card" id="main-building">
+                    <div class="building-image-container">
+                        <img src="images/building.jpg" alt="Главный корпус" onerror="this.src='https://images.unsplash.com/photo-1562774053-701939374585?q=80&w=600&auto=format&fit=crop'">
+                    </div>
+                    <div class="building-info">
+                        <h3>K1</h3>
+                    </div>
+                </div>
+
+                <div class = "building-card" data-building="K2">
+                   <div class="building-image-container">
+                    <img src="images/building1.jpg" alt="Второй корпус" onerror="this.src='https://images.unsplash.com/photo-1541339907198-e08756dedf3f?q=80&w=600&auto=format&fit=crop'">
+                   </div>
+                   <div class ="building-info">
+                    <h3>K2</h3>
+                   </div>
+
+                </div>
+
+
+
+
+            </div>
+        </section>
+
+        <section id="rooms-view" class="view-section hidden">
+            <button class="back-btn" id="btn-back-rooms">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                Назад к корпусам
+            </button>
+            <h2 class="section-title">Аудитории корпуса Ожешко,22</h2>
+            <div class="rooms-grid" id="rooms-container"></div>
+        </section>
+
+        <section id="schedule-view" class="view-section hidden">
+            <button class="back-btn" id="btn-back-schedule">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                Назад
+            </button>
+            <div class="schedule-header">
+                <h2 class="section-title" id="schedule-title">Расписание</h2>
+                <div id="week-indicator" class="week-badge hidden">Неделя</div>
+            </div>
+            <div class="days-nav">
+                <button class="day-btn active" data-day="1">Пн</button>
+                <button class="day-btn" data-day="2">Вт</button>
+                <button class="day-btn" data-day="3">Ср</button>
+                <button class="day-btn" data-day="4">Чт</button>
+                <button class="day-btn" data-day="5">Пт</button>
+                <button class="day-btn" data-day="6">Сб</button>
+            </div>
+            <div class="schedule-grid" id="schedule-container"></div>
+        </section>
+
+        <section id="map-view" class="view-section hidden">
+            <aside class="controls">
+                <h2>Выберите этаж</h2>
+                <select id="floor-select" class="floor-select">
+                    <option value="1">1 этаж</option>
+                    <option value="2">2 этаж</option>
+                    <option value="3">3 этаж</option>
+                    <option value="4">4 этаж</option>
+                    <option value="5">5 этаж</option>
+                </select>
+            </aside>
+            <div class="map-wrapper" id="map-container">
+                <div class="map-placeholder">map</div>
+            </div>
+        </section>
     </main>
 
-
-    <footer>
-        <p>Проект студента...</p>
+    <footer class="app-footer">
     </footer>
 
-    
+    <script src="js/main.js"></script>
 </body>
 </html>
