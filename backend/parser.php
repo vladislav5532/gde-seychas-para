@@ -1,207 +1,252 @@
 <?php
-require 'db.php';
-$url = "https://raspisanie.grsu.by/TimeTable/UMU.aspx";
-$cookieFile = "cookies.txt";
+declare(strict_types=1);
 
-function sendRequest($url, $postData = null, $cookieFile) {
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieFile);
-    curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieFile);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-    
-    // Настройки для обхода ошибок TLS
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-    curl_setopt($ch, CURLOPT_SSL_CIPHER_LIST, 'DEFAULT@SECLEVEL=1');
-    curl_setopt($ch, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
 
-    // Заголовки для маскировки под браузер
-    curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language: ru-RU,ru;q=0.8,en-US;q=0.5,en;q=0.3',
-        'Connection: keep-alive',
-        'Upgrade-Insecure-Requests: 1'
+const GRSU_API = 'https://api.grsu.by/1.x/app2/';
+
+// Укажи точные адреса из API для карточек K1–K3.
+$buildingByAddress = [
+    // 'Адрес из API' => 'K1',
+];
+
+function grsu(string $method, array $params = []): array
+{
+    $url = GRSU_API . $method . ($params ? '?' . http_build_query($params) : '');
+
+    for ($attempt = 1; $attempt <= 3; $attempt++) {
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+
+        $body = curl_exec($curl);
+        $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $error = curl_error($curl);
+        curl_close($curl);
+
+        if ($body !== false && $status === 200) {
+            $data = json_decode($body, true);
+
+            if (is_array($data)) {
+                if (!isset($data['error'])) {
+                    return $data;
+                }
+
+                if ($method === 'getGroups' && (string) ($data['error']['code'] ?? '') === '23009') {
+                    return ['items' => []];
+                }
+
+                throw new RuntimeException(
+                    $method . ': ' . ($data['error']['desc'] ?? 'ошибка API')
+                );
+            }
+
+            $error = 'некорректный JSON';
+        }
+
+        if ($attempt < 3) {
+            sleep($attempt);
+        }
+    }
+
+    throw new RuntimeException("$method: HTTP $status $error (" . http_build_query($params) . ')');
+}
+
+function apiItems(array $response, string $key): array
+{
+    if (!isset($response[$key]) || !is_array($response[$key])) {
+        throw new RuntimeException("API не вернул список $key");
+    }
+
+    return $response[$key];
+}
+
+function importDate(string $value): DateTimeImmutable
+{
+    $date = DateTimeImmutable::createFromFormat(
+        '!Y-m-d',
+        $value,
+        new DateTimeZone('Europe/Minsk')
+    );
+
+    if ($date === false || $date->format('Y-m-d') !== $value) {
+        throw new InvalidArgumentException("Неверная дата: $value. Используй ГГГГ-ММ-ДД.");
+    }
+
+    return $date;
+}
+
+function loadGroups(): array
+{
+    $faculties = apiItems(grsu('getFaculties'), 'items');
+    $departments = apiItems(grsu('getDepartments'), 'items');
+    $groups = [];
+
+    foreach ($faculties as $faculty) {
+        foreach ($departments as $department) {
+            for ($course = 1; $course <= 6; $course++) {
+                $response = grsu('getGroups', [
+                    'facultyId' => $faculty['id'],
+                    'departmentId' => $department['id'],
+                    'course' => $course,
+                ]);
+
+                foreach (apiItems($response, 'items') as $item) {
+                    $id = (string) $item['id'];
+                    $groups[$id] ??= [
+                        '_kind' => 'group',
+                        'id' => $id,
+                        'title' => trim($item['title']),
+                        'course' => $course,
+                        'faculty' => $faculty['title'],
+                        'department' => $department['title'],
+                    ];
+                }
+            }
+        }
+
+        printf("Факультет: %s. Всего найдено групп: %d\n", $faculty['title'], count($groups));
+    }
+
+    return array_values($groups);
+}
+
+function loadLessons(
+    array $group,
+    DateTimeImmutable $start,
+    DateTimeImmutable $end,
+    array $buildings
+): Generator {
+    $response = grsu('getGroupSchedule', [
+        'groupId' => $group['id'],
+        'dateStart' => $start->format('d.m.Y'),
+        'dateEnd' => $end->format('d.m.Y'),
     ]);
 
-    if ($postData) {
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postData));
-    }
-    
-    $result = curl_exec($ch);
-    
-    if (curl_errno($ch)) {
-        echo "cURL Error: " . curl_error($ch) . "\n";
-        return false;
-    }
-    
-    return $result;
-}
-
-function getHiddenFields($html) {
-    if (empty($html)) {
-        return [];
+    if ((string) ($response['count'] ?? '') === '0' && !isset($response['days'])) {
+        return;
     }
 
-    $dom = new DOMDocument();
-    libxml_use_internal_errors(true);
-    // Принудительно указываем UTF-8 для DOMDocument, чтобы он не ломал русские буквы
-    $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
-    $xpath = new DOMXPath($dom);
-    $fields = [];
-    foreach (['__VIEWSTATE', '__EVENTVALIDATION', '__VIEWSTATEGENERATOR'] as $field) {
-        $node = $xpath->query("//input[@name='$field']")->item(0);
-        if ($node) $fields[$field] = $node->getAttribute('value');
-    }
-    return $fields;
-}
+    foreach (apiItems($response, 'days') as $day) {
+        $date = importDate($day['date']);
 
-echo "Начинаем парсинг...\n";
-$html = sendRequest($url, null, $cookieFile);
-
-if ($html === false || empty($html)) {
-    die("❌ Ошибка: не удалось получить стартовую страницу.\n");
-}
-
-$fields = getHiddenFields($html);
-$post = $fields + ['__EVENTTARGET' => 'ddlFaculty', 'ddlFaculty' => '3'];
-$html = sendRequest($url, $post, $cookieFile);
-
-if ($html === false || empty($html)) {
-    die("❌ Ошибка: не удалось получить список факультетов.\n");
-}
-
-$fields = getHiddenFields($html);
-$parsedData = [];
-$monday = date('d.m.Y 0:00:00', strtotime('monday this week'));
-
-foreach (['1', '2', '3', '4'] as $course) {
-    $post = $fields + ['__EVENTTARGET' => 'ddlCourses', 'ddlFaculty' => '3', 'ddlCourses' => $course];
-    $html = sendRequest($url, $post, $cookieFile);
-
-    if ($html === false || empty($html)) {
-        echo "⚠️ Не удалось получить данные для курса $course, пропускаем.\n";
-        continue;
-    }
-
-    $fields = getHiddenFields($html);
-    $dom = new DOMDocument();
-    libxml_use_internal_errors(true);
-    $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
-    $xpath = new DOMXPath($dom);
-    $groupNodes = $xpath->query("//select[@name='ddlGroups']/option");
-    
-    if ($groupNodes->length === 0) {
-        echo "⚠️ Не найдено групп для курса $course.\n";
-        continue;
-    }
-
-    foreach ($groupNodes as $node) {
-        $groupId = $node->getAttribute('value');
-        $groupName = trim($node->nodeValue);
-        
-        if (empty($groupId)) continue;
-
-        echo "Парсим группу: $groupName...\n";
-        
-        $post = $fields + [
-            'ddlFaculty' => '3', 
-            'ddlDepartment' => '2', 
-            'ddlCourses' => $course, 
-            'ddlGroups' => $groupId, 
-            'ddlWeek' => $monday, 
-            'btnShowTT' => 'Показать'
-        ];
-        
-        $res = sendRequest($url, $post, $cookieFile);
-
-        if ($res === false || empty($res)) {
-            echo "⚠️ Ошибка при запросе расписания для группы $groupName.\n";
+        if ($date < $start || $date > $end) {
             continue;
         }
 
-        $dom = new DOMDocument();
-        libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="utf-8" ?>' . $res);
-        $xpath = new DOMXPath($dom);
-        $rows = $xpath->query("//table[@id='TT']//tr");
-        
-        if ($rows->length === 0) {
-            echo "   (нет данных в таблице)\n";
-            continue;
-        }
+        foreach (apiItems($day, 'lessons') as $lesson) {
+            $address = trim((string) ($lesson['address'] ?? ''));
+            $time = array_filter([$lesson['timeStart'] ?? '', $lesson['timeEnd'] ?? '']);
+            $subject = array_filter([$lesson['title'] ?? '', $lesson['type'] ?? '']);
 
-        $currentDay = 0;
-        $currentDate = "";
-        
-        foreach ($rows as $row) {
-            $tds = $row->getElementsByTagName('td');
-            if ($tds->length == 0) continue;
-            
-            $firstTd = trim($tds->item(0)->nodeValue);
-            $dateSpan = $xpath->query(".//span[@class='date']", $tds->item(0))->item(0);
-            if ($dateSpan) $currentDate = trim($dateSpan->nodeValue);
-            
-            if (mb_strpos($firstTd, 'Понедельник') !== false) $currentDay = 1;
-            elseif (mb_strpos($firstTd, 'Вторник') !== false) $currentDay = 2;
-            elseif (mb_strpos($firstTd, 'Среда') !== false) $currentDay = 3;
-            elseif (mb_strpos($firstTd, 'Четверг') !== false) $currentDay = 4;
-            elseif (mb_strpos($firstTd, 'Пятница') !== false) $currentDay = 5;
-            elseif (mb_strpos($firstTd, 'Суббота') !== false) $currentDay = 6;
-            
-            $time = ""; $subject = ""; $teacher = ""; $room = ""; $subgroup = "";
-            
-            if ($tds->length == 6) {
-                $time = trim($tds->item(1)->nodeValue); $subject = trim($tds->item(3)->nodeValue);
-                $teacher = trim($tds->item(4)->nodeValue); $roomText = trim($tds->item(5)->nodeValue);
-                $subgroup = trim($tds->item(2)->nodeValue);
-            } elseif ($tds->length == 5) {
-                $time = trim($tds->item(0)->nodeValue); $subject = trim($tds->item(2)->nodeValue);
-                $teacher = trim($tds->item(3)->nodeValue); $roomText = trim($tds->item(4)->nodeValue);
-                $subgroup = trim($tds->item(1)->nodeValue);
-            } else { 
-                continue; 
-            }
-            
-            if (empty($time) || mb_strpos($time, 'Время') !== false) continue;
-            
-            preg_match('/ауд\.\s*([0-9]+[а-яА-Яa-zA-Z]*)/iu', $roomText, $matches);
-            if (!isset($matches[1])) continue;
-            $room = $matches[1];
-            if ($room == '17') $room = '317';
-            
-            if ($currentDay > 0) {
-                $groupDisplay = $groupName;
-                if ($subgroup) $groupDisplay .= " ($subgroup)";
-                
-                // ГЛАВНОЕ ИСПРАВЛЕНИЕ: Конвертируем каждую строку в UTF-8 перед сохранением
-                $parsedData[] = [
-                    'day' => $currentDay, 
-                    'date' => mb_convert_encoding($currentDate, 'UTF-8', 'auto'), 
-                    'time' => mb_convert_encoding($time, 'UTF-8', 'auto'),
-                    'subject' => mb_convert_encoding($subject, 'UTF-8', 'auto'), 
-                    'room' => mb_convert_encoding($room, 'UTF-8', 'auto'), 
-                    'teacher' => mb_convert_encoding($teacher, 'UTF-8', 'auto'), 
-                    'group' => mb_convert_encoding($groupDisplay, 'UTF-8', 'auto')
-                ];
-            }
+            yield [
+                '_kind' => 'lesson',
+                'building' => $buildings[$address] ?? $address,
+                'address' => $address,
+                'day' => (int) $date->format('N'),
+                'date' => $date->format('d.m.Y'),
+                'date_iso' => $date->format('Y-m-d'),
+                'time' => implode('–', $time),
+                'subject' => implode(' · ', $subject),
+                'room' => trim((string) ($lesson['room'] ?? '')),
+                'teacher' => (string) ($lesson['teacher']['fullname'] ?? ''),
+                'group' => $group['title'],
+                'group_id' => $group['id'],
+                'course' => $group['course'],
+                'subgroup' => (string) ($lesson['subgroup']['title'] ?? ''),
+            ];
         }
-        sleep(1); 
     }
 }
 
-if (isset($scheduleCollection)) {
-    $scheduleCollection->deleteMany([]);
-    if (count($parsedData) > 0) {
-        $scheduleCollection->insertMany($parsedData);
-        echo "✅ УСПЕХ! Загружено " . count($parsedData) . " пар.\n";
-    } else {
-        echo "❌ Не удалось спарсить данные (возможно, сайт вернул пустую таблицу).\n";
-    }
+$staging = null;
+
+try {
+    require __DIR__ . '/db.php';
+
+    $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Minsk'));
+$firstMonday = $today->modify('monday this week');
+$argument = $argv[1] ?? '--weeks=2';
+
+if ($argument === '--weeks=1' || $argument === '--weeks=2') {
+    $weeks = (int) substr($argument, -1);
+    $start = $firstMonday;
+    $end = $start->modify('+' . (7 * ($weeks - 1) + 5) . ' days');
+} elseif (isset($argv[2])) {
+    $start = importDate($argument);
+    $end = importDate($argv[2]);
 } else {
-    echo "❌ Ошибка: не удалось подключиться к MongoDB. Проверьте db.php\n";
+    throw new InvalidArgumentException('Укажи --weeks=1, --weeks=2 или две даты ГГГГ-ММ-ДД.');
 }
-?>
+
+printf("Период импорта: %s — %s\n", $start->format('d.m.Y'), $end->format('d.m.Y'));
+    if ($start > $end) {
+        throw new InvalidArgumentException('Дата начала позже даты окончания.');
+    }
+
+    $groups = loadGroups();
+    if (!$groups) {
+        throw new RuntimeException('API не вернул ни одной группы.');
+    }
+
+    $manager = $scheduleCollection->getManager();
+    $database = $scheduleCollection->getDatabaseName();
+    $stagingName = 'schedule_import_' . bin2hex(random_bytes(6));
+    $staging = new MongoDB\Collection($manager, $database, $stagingName);
+    $staging->insertMany($groups);
+
+    $batch = [];
+    $total = 0;
+
+    foreach ($groups as $i => $group) {
+        foreach (loadLessons($group, $start, $end, $buildingByAddress) as $lesson) {
+            $batch[] = $lesson;
+            $total++;
+
+            if (count($batch) === 500) {
+                $staging->insertMany($batch);
+                $batch = [];
+            }
+        }
+
+        if (($i + 1) % 50 === 0) {
+            printf("Обработано групп: %d/%d\n", $i + 1, count($groups));
+        }
+    }
+
+    if (!$total) {
+        throw new RuntimeException('API не вернул занятий за указанный период.');
+    }
+
+    if ($batch) {
+        $staging->insertMany($batch);
+    }
+
+    $staging->createIndex(['_kind' => 1]);
+
+    $manager->executeWriteCommand('admin', new MongoDB\Driver\Command([
+        'renameCollection' => $database . '.' . $stagingName,
+        'to' => $database . '.' . $scheduleCollection->getCollectionName(),
+        'dropTarget' => true,
+    ]));
+
+    printf("Загружено групп: %d. Занятий: %d.\n", count($groups), $total);
+} catch (Throwable $error) {
+    if ($staging !== null) {
+        try {
+            $staging->drop();
+        } catch (Throwable $cleanupError) {
+            fwrite(STDERR, "Сбой удаления временной коллекции: {$cleanupError->getMessage()}\n");
+        }
+    }
+
+    fwrite(STDERR, "Сбой импорта: {$error->getMessage()}\n");
+    exit(1);
+}

@@ -5,109 +5,146 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Где сейчас пара?</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/main.js" defer></script>
+    <script src="js/student.js" defer></script>
 </head>
 <body>
-
     <header class="app-header">
         <div class="brand">
-            <div class="logo">GRSU</div>
-            <div class="brand-text">
-                <h1>GRSU</h1>
-                
-            </div>
+            <span class="logo">GRSU</span>
+            <span class="brand-name">Где сейчас пара?</span>
         </div>
-        <div class="header-icons">
-            <button class="icon-btn auth-icon" id="auth-btn" title="Войти">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+        <nav class="header-icons" aria-label="Быстрые действия">
+            <button type="button" class="icon-btn auth-icon" id="auth-btn" title="Войти" aria-label="Войти">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
                 </svg>
             </button>
-            <button class="icon-btn active-icon" id="nav-home" title="Главная">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <button type="button" class="icon-btn active-icon" id="nav-home" title="Главная" aria-label="Главная">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="14" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
+                </svg>
             </button>
-            <button class="icon-btn hidden" id="nav-map" title="Карта">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
-            </button>
-        </div>
+            <button type="button" class="icon-btn hidden" id="nav-map">Карта</button>
+        </nav>
     </header>
 
     <main class="app-main">
-        <section id="home-view" class="view-section">
+        <nav class="section-nav" aria-label="Разделы расписания">
+            <button type="button" class="day-btn active" id="section-buildings" aria-pressed="true">Корпуса</button>
+            <button type="button" class="day-btn" id="section-groups" aria-pressed="false">Расписание групп</button>
+        </nav>
+
+        <section id="home-view" class="view-section" aria-label="Корпуса">
             <div class="buildings-grid">
-                <div class="building-card" id="main-building">
-                    <div class="building-image-container">
-                        <img src="images/building.jpg" alt="Главный корпус" onerror="this.src='https://images.unsplash.com/photo-1562774053-701939374585?q=80&w=600&auto=format&fit=crop'">
-                    </div>
-                    <div class="building-info">
-                        <h3>K1</h3>
-                    </div>
-                </div>
-
-                <div class = "building-card" data-building="K2">
-                   <div class="building-image-container">
-                    <img src="images/building1.jpg" alt="Второй корпус" onerror="this.src='https://images.unsplash.com/photo-1541339907198-e08756dedf3f?q=80&w=600&auto=format&fit=crop'">
-                   </div>
-                   <div class ="building-info">
-                    <h3>K2</h3>
-                   </div>
-
-                </div>
-
-
-
-
+                <button type="button" class="building-card" data-building="K1">
+                    <img src="images/building.jpg" alt="" class="building-image">
+                    <span class="building-name">K1</span>
+                </button>
+                <button type="button" class="building-card" data-building="K2">
+                    <img src="images/building2.jpg" alt="" class="building-image">
+                    <span class="building-name">K2</span>
+                </button>
+                <button type="button" class="building-card" data-building="K3">
+                    <img src="images/building3.jpg" alt="" class="building-image">
+                    <span class="building-name">K3</span>
+                </button>
             </div>
+            <label id="other-buildings" class="hidden">
+                Другие адреса
+                <select id="building-select" class="floor-select"></select>
+            </label>
+        </section>
+
+        <section id="groups-view" class="view-section hidden" aria-label="Выбор группы">
+            <div class="group-controls">
+                <label>
+                    Курс
+                    <select id="course-select" class="floor-select" disabled></select>
+                </label>
+                <label>
+                    Группа
+                    <select id="group-select" class="floor-select" disabled></select>
+                </label>
+            </div>
+            <p id="groups-status" class="status" role="status"></p>
         </section>
 
         <section id="rooms-view" class="view-section hidden">
-            <button class="back-btn" id="btn-back-rooms">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                Назад к корпусам
-            </button>
-            <h2 class="section-title">Аудитории корпуса Ожешко,22</h2>
-            <div class="rooms-grid" id="rooms-container"></div>
+            <button type="button" class="back-btn" id="btn-back-rooms">← Назад к корпусам</button>
+            <h2 id="rooms-title" class="section-title">Аудитории</h2>
+            <p id="rooms-status" class="status" role="status"></p>
+            <div id="rooms-container" class="rooms-grid"></div>
         </section>
 
         <section id="schedule-view" class="view-section hidden">
-            <button class="back-btn" id="btn-back-schedule">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                Назад
-            </button>
+            <button type="button" class="back-btn" id="btn-back-schedule">← Назад</button>
             <div class="schedule-header">
-                <h2 class="section-title" id="schedule-title">Расписание</h2>
-                <div id="week-indicator" class="week-badge hidden">Неделя</div>
+                <h2 id="schedule-title" class="section-title">Расписание</h2>
+                <label>
+                    Неделя
+                    <select id="week-select" class="floor-select"></select>
+                </label>
             </div>
-            <div class="days-nav">
-                <button class="day-btn active" data-day="1">Пн</button>
-                <button class="day-btn" data-day="2">Вт</button>
-                <button class="day-btn" data-day="3">Ср</button>
-                <button class="day-btn" data-day="4">Чт</button>
-                <button class="day-btn" data-day="5">Пт</button>
-                <button class="day-btn" data-day="6">Сб</button>
-            </div>
-            <div class="schedule-grid" id="schedule-container"></div>
+            <div id="days-nav" class="days-nav" aria-label="Дни недели"></div>
+            <p id="schedule-status" class="status" role="status"></p>
+            <div id="schedule-container" class="schedule-grid"></div>
         </section>
 
         <section id="map-view" class="view-section hidden">
             <aside class="controls">
-                <h2>Выберите этаж</h2>
-                <select id="floor-select" class="floor-select">
-                    <option value="1">1 этаж</option>
-                    <option value="2">2 этаж</option>
-                    <option value="3">3 этаж</option>
-                    <option value="4">4 этаж</option>
-                    <option value="5">5 этаж</option>
-                </select>
+                <label>
+                    Выберите этаж
+                    <select id="floor-select" class="floor-select">
+                        <option value="1">1 этаж</option>
+                        <option value="2">2 этаж</option>
+                        <option value="3">3 этаж</option>
+                        <option value="4">4 этаж</option>
+                        
+                    </select>
+                </label>
             </aside>
-            <div class="map-wrapper" id="map-container">
-                <div class="map-placeholder">map</div>
-            </div>
+           <div id="map-container" class="map-wrapper">
+    <p id="floor-status" role="status"></p>
+    <div class="floor-canvas">
+    <a id="floor-link" class="floor-link hidden" target="_blank" rel="noopener">
+        <img id="floor-plan" class="floor-plan" alt="">
+    </a>
+
+    <button type="button"
+            class="map-room hidden"
+            data-floor="1"
+            data-room="122"
+            style="--room-x: 64.5%; --room-y: 48.6%"
+            aria-label="Аудитория 122. Пара сейчас"
+            aria-haspopup="dialog">
+        122
+    </button>
+</div>
+        <img id="floor-plan" class="floor-plan" alt="">
+    </a>
+</div>
         </section>
     </main>
 
     <footer class="app-footer">
+        <p>Проект студента ИТ-21 · 2026</p>
     </footer>
-
-    <script src="js/main.js"></script>
+    <dialog id="room-now-dialog" class="student-dialog" aria-labelledby="room-now-title">
+    <div class="student-header">
+        <h2 id="room-now-title"></h2>
+        <form method="dialog">
+            <button class="icon-btn" aria-label="Закрыть">×</button>
+        </form>
+    </div>
+    <p id="room-now-status" role="status"></p>
+    <div id="room-now-lessons"></div>
+</dialog>
 </body>
 </html>

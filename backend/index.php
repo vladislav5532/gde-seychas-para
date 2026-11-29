@@ -1,85 +1,146 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
+declare(strict_types=1);
+
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
 header('Content-Type: application/json; charset=utf-8');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
+const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR;
+
+function jsonResponse(array $body, int $status = 200): void
+{
+    http_response_code($status);
+    echo json_encode($body, JSON_FLAGS);
 }
 
-require 'db.php';
-$requestUri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+function writeJsonArray(iterable $documents): void
+{
+    echo '[';
+    $separator = '';
 
-if ($requestUri === '/api/schedule' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-    $cursor = $scheduleCollection->find([], ['projection' => ['_id' => 0]]);
-    $data = iterator_to_array($cursor);
-    array_walk_recursive($data, function(&$value) {
-        if (is_string($value)) $value = mb_convert_encoding($value, 'UTF-8', 'auto');
-    });
-    echo json_encode($data, JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-if ($requestUri === '/api/groups' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-    $groups = $scheduleCollection->distinct('group');
-    $cleanGroups = [];
-    foreach ($groups as $g) {
-        if ($g) {
-            $g = mb_convert_encoding($g, 'UTF-8', 'auto');
-            $cleanGroups[] = trim(explode('(', $g)[0]);
-        }
+    foreach ($documents as $document) {
+        echo $separator, json_encode($document, JSON_FLAGS);
+        $separator = ',';
     }
-    echo json_encode(array_values(array_unique($cleanGroups)), JSON_UNESCAPED_UNICODE);
-    exit;
+
+    echo ']';
 }
 
-if ($requestUri === '/api/auditoriums' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-    $rooms = $scheduleCollection->distinct('room');
-    $cleanRooms = [];
-    foreach ($rooms as $room) {
-        if ($room) {
-            $room = mb_convert_encoding($room, 'UTF-8', 'auto');
-            $cleanRooms[] = trim($room);
-        }
-    }
-    sort($cleanRooms);
-    echo json_encode(array_values(array_unique($cleanRooms)), JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-if ($requestUri === '/api/register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+function readCredentials(bool $registration): ?array
+{
     $data = json_decode(file_get_contents('php://input'), true);
-    if ($usersCollection->findOne(['email' => $data['email']])) {
-        http_response_code(400);
-        echo json_encode(["detail" => "Пользователь уже существует"], JSON_UNESCAPED_UNICODE);
+
+    if (!is_array($data)
+        || !is_string($data['email'] ?? null)
+        || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)
+        || !is_string($data['password'] ?? null)
+        || $data['password'] === ''
+        || ($registration && (!is_string($data['group_name'] ?? null) || trim($data['group_name']) === ''))
+    ) {
+        return null;
+    }
+
+    return $data;
+}
+
+$method = $_SERVER['REQUEST_METHOD'];
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+
+if ($method === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+try {
+    require __DIR__ . '/db.php';
+    require_once __DIR__ . '/student.php';
+
+if (routeStudent($path, $method, $usersCollection)) {
+    exit;
+}
+
+    if ($method === 'GET' && $path === '/api/schedule') {
+        $groupFilter = ['_kind' => 'group'];
+        $projection = ['projection' => ['_id' => 0, '_kind' => 0]];
+        $lessons = $scheduleCollection->find(['_kind' => ['$ne' => 'group']], $projection);
+
+        if ($scheduleCollection->findOne($groupFilter) === null) {
+            writeJsonArray($lessons);
+            exit;
+        }
+
+        $groups = $scheduleCollection->find($groupFilter, $projection);
+        echo '{"groups":';
+        writeJsonArray($groups);
+        echo ',"lessons":';
+        writeJsonArray($lessons);
+        echo '}';
         exit;
     }
-    $usersCollection->insertOne([
-        'email' => $data['email'],
-        'password' => hash('sha256', $data['password']),
-        'group_name' => $data['group_name']
-    ]);
-    echo json_encode(["email" => $data['email'], "group_name" => $data['group_name']], JSON_UNESCAPED_UNICODE);
-    exit;
-}
 
-if ($requestUri === '/api/login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $data = json_decode(file_get_contents('php://input'), true);
-    $user = $usersCollection->findOne([
-        'email' => $data['email'],
-        'password' => hash('sha256', $data['password'])
-    ]);
-    if (!$user) {
-        http_response_code(401);
-        echo json_encode(["detail" => "Неверный email или пароль"], JSON_UNESCAPED_UNICODE);
+    if ($method === 'GET' && $path === '/api/groups') {
+        $groups = $scheduleCollection->distinct('title', ['_kind' => 'group']);
+
+        if (!$groups) {
+            $groups = array_map(
+                static fn ($name): string => trim(explode('(', (string) $name, 2)[0]),
+                $scheduleCollection->distinct('group')
+            );
+        }
+
+        $groups = array_values(array_unique(array_filter($groups)));
+        sort($groups, SORT_NATURAL);
+        jsonResponse($groups);
         exit;
     }
-    echo json_encode(["email" => $user['email'], "group_name" => $user['group_name']], JSON_UNESCAPED_UNICODE);
-    exit;
-}
 
-http_response_code(404);
-echo json_encode(["detail" => "Not Found"], JSON_UNESCAPED_UNICODE);
-?>
+    if ($method === 'POST' && ($path === '/api/register' || $path === '/api/login')) {
+        $registration = $path === '/api/register';
+        $data = readCredentials($registration);
+
+        if ($data === null) {
+            jsonResponse(['detail' => 'Проверь email, пароль и выбранную группу'], 400);
+            exit;
+        }
+
+        $user = $usersCollection->findOne(['email' => $data['email']]);
+        $passwordHash = hash('sha256', $data['password']);
+
+        if ($registration) {
+            if ($user !== null) {
+                jsonResponse(['detail' => 'Пользователь уже существует'], 400);
+                exit;
+            }
+
+            $group = trim($data['group_name']);
+            $usersCollection->insertOne([
+                'email' => $data['email'],
+                'password' => $passwordHash,
+                'group_name' => $group,
+            ]);
+signInStudent($data['email']);
+            jsonResponse(['email' => $data['email'], 'group_name' => $group]);
+            exit;
+        }
+
+        if ($user === null || !hash_equals((string) $user['password'], $passwordHash)) {
+            jsonResponse(['detail' => 'Неверный email или пароль'], 401);
+            exit;
+        }
+signInStudent((string) $user['email']);
+        jsonResponse(['email' => $user['email'], 'group_name' => $user['group_name']]);
+        exit;
+    }
+
+
+
+
+    jsonResponse(['detail' => 'Маршрут не найден'], 404);
+} catch (Throwable $error) {
+    error_log($error->getMessage());
+
+    if (!headers_sent()) {
+        jsonResponse(['detail' => 'Ошибка сервера'], 500);
+    }
+}
