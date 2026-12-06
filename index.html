@@ -92,7 +92,14 @@
                     <select id="week-select" class="floor-select"></select>
                 </label>
             </div>
-            <div id="days-nav" class="days-nav" aria-label="Дни недели"></div>
+            <div id="days-nav" class="days-nav" role="group" aria-label="Дни недели">
+    <button type="button" class="day-btn" data-day="1" aria-pressed="false">Пн</button>
+    <button type="button" class="day-btn" data-day="2" aria-pressed="false">Вт</button>
+    <button type="button" class="day-btn" data-day="3" aria-pressed="false">Ср</button>
+    <button type="button" class="day-btn" data-day="4" aria-pressed="false">Чт</button>
+    <button type="button" class="day-btn" data-day="5" aria-pressed="false">Пт</button>
+    <button type="button" class="day-btn" data-day="6" aria-pressed="false">Сб</button>
+</div>
             <p id="schedule-status" class="status" role="status"></p>
             <div id="schedule-container" class="schedule-grid"></div>
         </section>

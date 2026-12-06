@@ -272,11 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'schedule-card';
             const time = document.createElement('div');
             time.className = 'schedule-time';
-            time.textContent = item.time;
-            const badge = document.createElement('span');
-            badge.className = 'date-badge';
-            badge.textContent = item.date ?? '';
-            time.append(badge);
+            time.textContent = [item.time, item.date].filter(Boolean).join(' · ');;
             const info = document.createElement('div');
             info.className = 'schedule-info';
             const subject = document.createElement('h3');
