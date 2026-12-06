@@ -482,3 +482,142 @@ button {
     gap: 10px;
     margin-top: 12px;
 }
+#map-container:has(.map-room:not(.hidden)) {
+    display: block;
+    overflow-x: auto;
+}
+
+.floor-canvas:has(.map-room:not(.hidden)) {
+    min-width: 680px;
+}
+#map-container:has(.map-room--fit:not(.hidden)) {
+    display: block;
+    overflow-x: auto;
+}
+
+.floor-canvas:has(.map-room--fit:not(.hidden)) {
+    min-width: 980px;
+    container-type: inline-size;
+}
+
+.map-room.map-room--fit {
+    display: grid;
+    place-items: center;
+    width: min(var(--room-w), 48px);
+    height: min(var(--room-h), 34px);
+    min-width: 0;
+    min-height: 0;
+    border-width: 1px;
+    padding: 0;
+    font-size: clamp(10px, 1.1cqw, 14px);
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+}
+#map-container .map-room[data-floor="2"] {
+    width: var(--room-w);
+    height: var(--room-h);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: transparent;
+    font-size: 0;
+}
+
+#map-container .map-room[data-floor="2"]:hover,
+#map-container .map-room[data-floor="2"]:focus-visible {
+    background: rgba(2, 132, 199, 0.14);
+    outline: 2px solid #0284c7;
+    outline-offset: 0;
+}
+#map-container:has(.map-room[data-floor="2"]:not(.hidden)) {
+    display: block;
+    overflow-x: auto;
+}
+
+#map-container .floor-canvas:has(.map-room[data-floor="2"]:not(.hidden)) {
+    min-width: 1180px;
+}
+
+#map-container .map-room[data-floor="2"] {
+    width: var(--room-w);
+    height: var(--room-h);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: #e6f3f8;
+    color: #07597a;
+    font: 700 14px/1 Arial, sans-serif;
+    white-space: nowrap;
+}
+
+#map-container .map-room[data-floor="2"]:is([data-room="218а"], [data-room="218a"]) {
+    font-size: 12px;
+}
+
+#map-container .map-room[data-floor="2"]:hover,
+#map-container .map-room[data-floor="2"]:focus-visible {
+    background: #d1ebf6;
+    outline: 2px solid #0284c7;
+    outline-offset: -2px;
+}
+#map-container:has(.map-room[data-floor="1"]:not(.hidden)) {
+    display: block;
+    overflow-x: auto;
+}
+
+#map-container .floor-canvas:has(.map-room[data-floor="1"]:not(.hidden)) {
+    min-width: 900px;
+}
+
+#map-container .map-room[data-floor="1"] {
+    display: grid;
+    place-items: center;
+    width: var(--room-w);
+    height: var(--room-h);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: #e6f3f8;
+    color: #07597a;
+    font: 700 14px/1 Arial, sans-serif;
+    white-space: nowrap;
+}
+
+#map-container .map-room[data-floor="1"]:hover,
+#map-container .map-room[data-floor="1"]:focus-visible {
+    background: #d1ebf6;
+    outline: 2px solid #0284c7;
+    outline-offset: -2px;
+}
+#map-container .floor-canvas:has(.map-room[data-floor="3"]:not(.hidden)) {
+    min-width: 900px;
+}
+
+#map-container .map-room[data-floor="3"] {
+    display: grid;
+    place-items: center;
+    width: var(--room-w);
+    height: var(--room-h);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: #e6f3f8;
+    color: #07597a;
+    font: 700 14px/1 Arial, sans-serif;
+    white-space: nowrap;
+}
+
+#map-container .map-room[data-floor="3"]:is(:hover, :focus-visible) {
+    background: #d1ebf6;
+    outline: 2px solid #0284c7;
+    outline-offset: -2px;
+}

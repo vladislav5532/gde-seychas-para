@@ -15,10 +15,14 @@ $buildingByAddress = [
 
 function grsu(string $method, array $params = []): array
 {
-    $url = GRSU_API . $method . ($params ? '?' . http_build_query($params) : '');
+    $path = $method . ($params ? '?' . http_build_query($params) : '');
 
     for ($attempt = 1; $attempt <= 3; $attempt++) {
-        $curl = curl_init($url);
+        $base = $method === 'getGroupSchedule' && $attempt === 2
+            ? 'https://api.grsu.by/1.x/app1/'
+            : GRSU_API;
+
+        $curl = curl_init($base . $path);
         curl_setopt_array($curl, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 10,
@@ -39,7 +43,8 @@ function grsu(string $method, array $params = []): array
                     return $data;
                 }
 
-                if ($method === 'getGroups' && (string) ($data['error']['code'] ?? '') === '23009') {
+                if ($method === 'getGroups'
+                    && (string) ($data['error']['code'] ?? '') === '23009') {
                     return ['items' => []];
                 }
 
@@ -56,7 +61,9 @@ function grsu(string $method, array $params = []): array
         }
     }
 
-    throw new RuntimeException("$method: HTTP $status $error (" . http_build_query($params) . ')');
+    throw new RuntimeException(
+        "$method: HTTP $status $error (" . http_build_query($params) . ')'
+    );
 }
 
 function apiItems(array $response, string $key): array
@@ -85,11 +92,18 @@ function importDate(string $value): DateTimeImmutable
 
 function loadGroups(): array
 {
+    // 3 — факультет математики и информатики, 8 — филологический.
+    $allowedFacultyIds = ['3', '8'];
+
     $faculties = apiItems(grsu('getFaculties'), 'items');
     $departments = apiItems(grsu('getDepartments'), 'items');
     $groups = [];
 
     foreach ($faculties as $faculty) {
+        if (!in_array((string) $faculty['id'], $allowedFacultyIds, true)) {
+            continue;
+        }
+
         foreach ($departments as $department) {
             for ($course = 1; $course <= 6; $course++) {
                 $response = grsu('getGroups', [
@@ -100,6 +114,7 @@ function loadGroups(): array
 
                 foreach (apiItems($response, 'items') as $item) {
                     $id = (string) $item['id'];
+
                     $groups[$id] ??= [
                         '_kind' => 'group',
                         'id' => $id,
@@ -112,7 +127,11 @@ function loadGroups(): array
             }
         }
 
-        printf("Факультет: %s. Всего найдено групп: %d\n", $faculty['title'], count($groups));
+        printf(
+            "Факультет: %s. Всего найдено групп: %d\n",
+            $faculty['title'],
+            count($groups)
+        );
     }
 
     return array_values($groups);
@@ -172,26 +191,30 @@ try {
     require __DIR__ . '/db.php';
 
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Minsk'));
-$firstMonday = $today->modify('monday this week');
-$argument = $argv[1] ?? '--weeks=2';
+    $firstMonday = $today->modify('monday this week');
+    $argument = $argv[1] ?? '--weeks=2';
 
-if ($argument === '--weeks=1' || $argument === '--weeks=2') {
-    $weeks = (int) substr($argument, -1);
-    $start = $firstMonday;
-    $end = $start->modify('+' . (7 * ($weeks - 1) + 5) . ' days');
-} elseif (isset($argv[2])) {
-    $start = importDate($argument);
-    $end = importDate($argv[2]);
-} else {
-    throw new InvalidArgumentException('Укажи --weeks=1, --weeks=2 или две даты ГГГГ-ММ-ДД.');
-}
+    if ($argument === '--weeks=1' || $argument === '--weeks=2') {
+        $weeks = (int) substr($argument, -1);
+        $start = $firstMonday;
+        $end = $start->modify('+' . (7 * ($weeks - 1) + 5) . ' days');
+    } elseif (isset($argv[2])) {
+        $start = importDate($argument);
+        $end = importDate($argv[2]);
+    } else {
+        throw new InvalidArgumentException(
+            'Укажи --weeks=1, --weeks=2 или две даты ГГГГ-ММ-ДД.'
+        );
+    }
 
-printf("Период импорта: %s — %s\n", $start->format('d.m.Y'), $end->format('d.m.Y'));
+    printf("Период импорта: %s — %s\n", $start->format('d.m.Y'), $end->format('d.m.Y'));
+
     if ($start > $end) {
         throw new InvalidArgumentException('Дата начала позже даты окончания.');
     }
 
     $groups = loadGroups();
+
     if (!$groups) {
         throw new RuntimeException('API не вернул ни одной группы.');
     }
