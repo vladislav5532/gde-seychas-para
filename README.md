@@ -8,20 +8,37 @@
 
 Сайт использует HTML, CSS и JavaScript. PHP-сервер отдаёт данные из локальной MongoDB. Парсер получает расписание из API ГрГУ.
 
-## Расписание на компьютере с Windows
+## Как запустить сайт на Windows
 
-С запущенной локальной MongoDB выполни в папке проекта:
+1. Запусти локальную MongoDB. Она нужна для расписания, регистрации и входа.
+2. Открой папку проекта в VS Code и запусти терминал PowerShell в этой папке.
+3. Выполни команду:
+
+   ```powershell
+   .\backend\php\php.exe -c .\backend\php\php.ini -S localhost:8000 backend/router.php
+   ```
+
+4. Открой в браузере [http://localhost:8000/index.html](http://localhost:8000/index.html).
+
+Оставь терминал открытым, пока пользуешься сайтом. Для остановки сервера нажми `Ctrl+C`.
+
+## Как открыть сайт с телефона
+
+1. Подключи телефон и компьютер к одной сети Wi‑Fi.
+2. Запусти PHP-сервер из папки проекта:
+
+   ```powershell
+   .\backend\php\php.exe -c .\backend\php\php.ini -S 0.0.0.0:8080 backend/router.php
+   ```
+
+3. В другом терминале выполни `ipconfig` и найди IPv4-адрес адаптера Wi‑Fi. Если он, например, `192.168.1.42`, открой на телефоне `http://192.168.1.42:8080/index.html`.
+
+## Первая загрузка расписания
+
+Если база ещё пустая, с запущенной MongoDB выполни в папке проекта:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-schedule.ps1
 ```
 
 Скрипт загружает расписание ГрГУ на текущую и следующую недели и настраивает ежедневное обновление в 06:00 по местному времени Windows. Задача выполняется во время сеанса пользователя. Если расписание уже загружено, параметр `-SkipImport` позволяет настроить только задачу.
-
-Чтобы запустить сайт:
-
-```powershell
-.\backend\php\php.exe -c .\backend\php\php.ini -S localhost:8000 backend/router.php
-```
-
-Открой в браузере [http://localhost:8000/index.html](http://localhost:8000/index.html).
