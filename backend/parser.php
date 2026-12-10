@@ -15,6 +15,20 @@ $buildingByAddress = [
 
 function grsu(string $method, array $params = []): array
 {
+    static $curl = null;
+    if ($curl === null) {
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+        }
+    }
+
     $path = $method . ($params ? '?' . http_build_query($params) : '');
 
     for ($attempt = 1; $attempt <= 3; $attempt++) {
@@ -22,18 +36,11 @@ function grsu(string $method, array $params = []): array
             ? 'https://api.grsu.by/1.x/app1/'
             : GRSU_API;
 
-        $curl = curl_init($base . $path);
-        curl_setopt_array($curl, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT => 30,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-        ]);
+        curl_setopt($curl, CURLOPT_URL, $base . $path);
 
         $body = curl_exec($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $error = curl_error($curl);
-        curl_close($curl);
 
         if ($body !== false && $status === 200) {
             $data = json_decode($body, true);
@@ -92,17 +99,12 @@ function importDate(string $value): DateTimeImmutable
 
 function loadGroups(): array
 {
-    // 3 — факультет математики и информатики, 8 — филологический.
-    $allowedFacultyIds = ['3', '8'];
 
     $faculties = apiItems(grsu('getFaculties'), 'items');
     $departments = apiItems(grsu('getDepartments'), 'items');
     $groups = [];
 
     foreach ($faculties as $faculty) {
-        if (!in_array((string) $faculty['id'], $allowedFacultyIds, true)) {
-            continue;
-        }
 
         foreach ($departments as $department) {
             for ($course = 1; $course <= 6; $course++) {
