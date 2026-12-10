@@ -9,7 +9,37 @@
         .auth-container { max-width: 400px; margin: 50px auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
         .auth-container h2 { text-align: center; margin-bottom: 20px; color: #1e293b; }
         .auth-form { display: flex; flex-direction: column; gap: 15px; }
-        .auth-form input, .auth-form select { padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; }
+        .auth-form input { padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; }
+        .group-picker { position: relative; }
+        .group-picker input { width: 100%; padding-right: 36px; }
+        .group-picker input::placeholder { color: var(--text-main); opacity: 1; }
+        .group-picker input:disabled::placeholder { color: var(--text-muted); }
+        .group-picker-chevron {
+            position: absolute;
+            top: 17px;
+            right: 12px;
+            width: 8px;
+            height: 8px;
+            border: solid var(--text-main);
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+            pointer-events: none;
+        }
+        .group-picker-popup {
+            position: absolute;
+            z-index: 1;
+            top: 100%;
+            width: 100%;
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #111b2e;
+        }
+        .group-picker-list { max-height: min(240px, 40vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+        .group-picker-list li, .group-picker-status { padding: 8px 12px; }
+        .group-picker-list li { cursor: pointer; }
+        .group-picker-list li:hover, .group-picker-list li[data-active] { background: #273854; }
+        .group-picker-status { color: var(--text-muted); }
         .auth-btn { background: #1e3a8a; color: #fff; border: none; padding: 12px; border-radius: 8px; font-size: 16px; cursor: pointer; transition: 0.2s; }
         .auth-btn:hover { background: #152c6b; }
         .auth-link { text-align: center; margin-top: 15px; font-size: 14px; }
@@ -23,11 +53,19 @@
             <input type="email" id="email" placeholder="Email" required>
             <input type="password" id="password" placeholder="Пароль" required>
             
-            <select id="group_name" required>
-                <option value="" disabled selected>Загрузка групп...</option>
-            </select>
+            <div class="group-picker">
+                <input type="text" id="group-search" role="combobox" aria-label="Группа" aria-expanded="false"
+                    aria-autocomplete="list" aria-controls="group-options" placeholder="Загрузка групп…"
+                    autocomplete="off" spellcheck="false" required disabled>
+                <span class="group-picker-chevron" aria-hidden="true"></span>
+                <input type="hidden" id="group_name">
+                <div class="group-picker-popup" hidden>
+                    <ul id="group-options" class="group-picker-list" role="listbox" aria-label="Группы"></ul>
+                    <div class="group-picker-status" role="status" hidden></div>
+                </div>
+            </div>
             
-            <button type="submit" class="auth-btn">Создать аккаунт</button>
+            <button type="submit" class="auth-btn" disabled>Создать аккаунт</button>
         </form>
         <div class="auth-link">
             Уже есть аккаунт? <a href="login.html">Войти</a><br><br>
