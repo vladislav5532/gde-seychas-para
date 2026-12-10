@@ -66,7 +66,6 @@ document.addEventListener('DOMContentLoaded', () => {
             section !== 'buildings' || building !== 'K1' || view === 'home-view'
         );
         byId('nav-map').classList.toggle('active-icon', view === 'map-view');
-        byId('nav-home').classList.toggle('active-icon', view !== 'map-view');
     }
 
     function openSection(next) {
@@ -82,7 +81,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     byId('section-buildings').onclick = () => openSection('buildings');
     byId('section-groups').onclick = () => openSection('groups');
-    byId('nav-home').onclick = () => openSection('buildings');
+    byId('nav-home').onclick = event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openSection('buildings');
+        window.scrollTo(0, 0);
+    };
     const floorSelect = byId('floor-select');
     const floorPlan = byId('floor-plan');
     const floorLink = byId('floor-link');

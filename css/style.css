@@ -47,15 +47,11 @@ button {
     display: none !important;
 }
 
-.app-header,
-.app-footer {
+.app-header {
     background: rgba(15, 23, 42, 0.85);
     border-color: var(--glass-border);
     border-style: solid;
     border-width: 0;
-}
-
-.app-header {
     position: sticky;
     top: 0;
     z-index: 10;
@@ -73,6 +69,11 @@ button {
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.brand {
+    color: var(--text-main);
+    text-decoration: none;
 }
 
 .brand-name {
@@ -372,8 +373,7 @@ button {
 }
 
 .schedule-details,
-.status,
-.app-footer {
+.status {
     color: var(--text-muted);
 }
 
@@ -397,13 +397,6 @@ button {
     display: grid;
     place-items: center;
     min-height: 300px;
-}
-
-.app-footer {
-    border-top-width: 1px;
-    text-align: center;
-    padding: 10px 20px;
-    font-size: 14px;
 }
 
 .auth-container {

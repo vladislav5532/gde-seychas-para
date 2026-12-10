@@ -56,7 +56,7 @@ try {
     require __DIR__ . '/db.php';
     require_once __DIR__ . '/student.php';
 
-if (routeStudent($path, $method, $usersCollection)) {
+if (routeStudent($path, $method, $usersCollection, $scheduleCollection)) {
     exit;
 }
 

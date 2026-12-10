@@ -11,25 +11,16 @@
 </head>
 <body>
     <header class="app-header">
-        <div class="brand">
+        <a class="brand" id="nav-home" href="index.html" aria-label="На главную">
             <span class="logo">GRSU</span>
             <span class="brand-name">Где сейчас пара?</span>
-        </div>
+        </a>
         <nav class="header-icons" aria-label="Быстрые действия">
             <button type="button" class="icon-btn auth-icon" id="auth-btn" title="Войти" aria-label="Войти">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-            </button>
-            <button type="button" class="icon-btn active-icon" id="nav-home" title="Главная" aria-label="Главная">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <rect x="3" y="3" width="7" height="7"></rect>
-                    <rect x="14" y="3" width="7" height="7"></rect>
-                    <rect x="14" y="14" width="7" height="7"></rect>
-                    <rect x="3" y="14" width="7" height="7"></rect>
                 </svg>
             </button>
             <button type="button" class="icon-btn hidden" id="nav-map">Карта</button>
@@ -258,9 +249,6 @@
         </section>
     </main>
 
-    <footer class="app-footer">
-        <p>Проект студента ИТ-21 · 2026</p>
-    </footer>
     <dialog id="room-now-dialog" class="student-dialog" aria-labelledby="room-now-title">
     <div class="student-header">
         <h2 id="room-now-title"></h2>

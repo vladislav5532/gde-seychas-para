@@ -28,8 +28,12 @@ function signInStudent(string $email): void
     session_write_close();
 }
 
-function routeStudent(string $path, string $method, MongoDB\Collection $users): bool
-{
+function routeStudent(
+    string $path,
+    string $method,
+    MongoDB\Collection $users,
+    MongoDB\Collection $schedule
+): bool {
     if (!in_array($path, ['/api/session', '/api/student', '/api/logout'], true)) {
         return false;
     }
@@ -91,6 +95,28 @@ function routeStudent(string $path, string $method, MongoDB\Collection $users): 
     if ($account === null) {
         jsonResponse(['detail' => 'Аккаунт не найден'], 401);
         return true;
+    }
+
+    $groupName = trim((string) ($account['group_name'] ?? ''));
+    if ($groupName !== '' && (empty($account['faculty']) || empty($account['course']))) {
+        $filter = ['_kind' => 'group', 'title' => $groupName];
+        foreach (['faculty', 'course'] as $key) {
+            if (!empty($account[$key])) {
+                $filter[$key] = $key === 'course' ? (int) $account[$key] : $account[$key];
+            }
+        }
+
+        $matches = $schedule->find($filter, [
+            'projection' => ['_id' => 0, 'faculty' => 1, 'course' => 1],
+            'limit' => 2,
+        ])->toArray();
+        if (count($matches) === 1) {
+            foreach (['faculty', 'course'] as $key) {
+                if (empty($account[$key]) && !empty($matches[0][$key])) {
+                    $account[$key] = $matches[0][$key];
+                }
+            }
+        }
     }
 
     foreach (['grades', 'absences'] as $key) {
