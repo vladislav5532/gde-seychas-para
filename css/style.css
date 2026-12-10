@@ -178,6 +178,8 @@ button {
 }
 
 .building-card {
+    display: flex;
+    flex-direction: column;
     text-align: left;
     padding: 0;
     overflow: hidden;
@@ -196,11 +198,21 @@ button {
     background: #1e293b;
 }
 
-.building-name {
-    display: block;
+.building-info {
+    display: grid;
+    gap: 6px;
+    align-content: space-between;
+    flex: 1;
     padding: 20px;
-    font-size: 23px;
-    font-weight: 750;
+}
+
+.building-name {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.building-address {
+    color: var(--text-muted);
 }
 
 .room-card {
@@ -230,7 +242,7 @@ button {
 
 #other-buildings {
     display: block;
-    max-width: 400px;
+    max-width: 650px;
     margin-top: 24px;
 }
 

@@ -7,6 +7,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
     const roomBlacklist = new Set(['22', '32', '39', '17']);
     const collator = new Intl.Collator('ru', { numeric: true });
+    const buildingCards = [...document.querySelectorAll('.building-card')];
+    const featuredAddresses = new Map(buildingCards.map(card => [card.dataset.building, card.dataset.address]));
+    // Адреса деканатов из справочника ГрГУ с актуальными контактами военного и физико-технического факультетов.
+    const otherFacultyAddresses = new Map([
+        ['пер. Доватора, 3/1', 'Факультет биологии и экологии, юридический факультет'],
+        ['ул. Дзержинского, 28', 'Факультет искусств и дизайна'],
+        ['ул. Захарова, 32', 'Педагогический факультет, факультет физической культуры'],
+        ['ул. Курчатова, 1а', 'Инженерный факультет'],
+        ['ул. Ленина, 32', 'Филологический факультет'],
+        ['ул. Ольги Соломовой, 159ж', 'Военный факультет'],
+        ['ул. Поповича, 50', 'Физико-технический факультет']
+    ]);
+    const buildingsByAddress = new Map([
+        ...Array.from(featuredAddresses, ([code, address]) => [normalizeAddress(address), code]),
+        ...Array.from(otherFacultyAddresses.keys(), address => [normalizeAddress(address), address])
+    ]);
     let lessons = [];
     let groups = [];
     let status = 'Загрузка расписания…';
@@ -122,29 +138,24 @@ document.addEventListener('DOMContentLoaded', () => {
         show(section === 'groups' ? 'groups-view' : 'rooms-view');
     };
 
-    function openBuilding(name) {
+    function openBuilding(name, label) {
         building = name;
-        byId('rooms-title').textContent = `Аудитории — ${building}`;
+        byId('rooms-title').textContent = `Аудитории — ${label}`;
         show('rooms-view');
         renderRooms();
     }
 
     const buildingSelect = byId('building-select');
     buildingSelect.onchange = () => {
-        if (buildingSelect.value) openBuilding(buildingSelect.value);
+        const option = buildingSelect.selectedOptions[0];
+        if (option?.value) openBuilding(option.value, option.textContent);
         buildingSelect.value = '';
     };
 
-    document.querySelectorAll('.building-card').forEach(card => {
-        card.setAttribute('role', 'button');
-        card.tabIndex = 0;
-        card.onkeydown = event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                card.click();
-            }
-        };
-        card.onclick = () => openBuilding(card.dataset.building);
+    buildingCards.forEach(card => {
+        const name = card.querySelector('.building-name').textContent;
+        const { building: code, address } = card.dataset;
+        card.onclick = () => openBuilding(code, `${name} (${address})`);
     });
 
     function renderRooms() {
@@ -162,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.textContent = `Ауд. ${name}`;
             card.onclick = () => {
                 room = name;
-                openSchedule(`Аудитория ${room} (${building})`,
+                openSchedule(`Аудитория ${room} · ${featuredAddresses.get(building) ?? building}`,
                     lessons.filter(item => item.building === building && String(item.room) === room));
             };
             container.append(card);
@@ -178,6 +189,19 @@ document.addEventListener('DOMContentLoaded', () => {
             ([value, label]) => new Option(label, value)
         ));
     }
+
+    function normalizeAddress(value) {
+        return String(value ?? '').trim().toLowerCase()
+            .replace(/^(?:(?:ул|пер)\.\s*|(?:улица|переулок|ул|пер)\s+)/u, '')
+            .replace(/[\s,]+/g, '')
+            .replace(/(\d)a$/u, '$1а');
+    }
+
+    const buildingOptions = Array.from(otherFacultyAddresses, ([address, name]) =>
+        [address, `${name} (${address})`]
+    ).sort((a, b) => collator.compare(a[1], b[1]));
+    fillSelect(buildingSelect, 'Выберите адрес', buildingOptions);
+    byId('other-buildings').classList.remove('hidden');
 
     function renderGroupOptions() {
         const available = groups.filter(group => String(group.course ?? 'unknown') === courseSelect.value);
@@ -308,13 +332,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!Array.isArray(lessons)) throw new Error('Неверный формат расписания');
 
             lessons = lessons.map(lesson => {
-                if (!lessonIsInK1(lesson) || lesson.building === 'K1') {
-                    return lesson;
-                }
+                const location = buildingsByAddress.get(normalizeAddress(lesson.address))
+                    ?? buildingsByAddress.get(normalizeAddress(lesson.building))
+                    ?? lesson.building;
+                if (location === lesson.building) return lesson;
                 return {
                     ...lesson,
                     address: lesson.address || lesson.building,
-                    building: 'K1'
+                    building: location
                 };
             });
             groups = Array.isArray(snapshot.groups) ? snapshot.groups : [...new Map(lessons
@@ -346,11 +371,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 course, course === 'unknown' ? 'Курс не указан' : `${course} курс`
             ]));
             courseSelect.disabled = !courses.length;
-            const cardCodes = new Set([...document.querySelectorAll('.building-card')].map(card => card.dataset.building));
-            const otherBuildings = [...new Set(lessons.filter(item => item.address && !cardCodes.has(item.building))
-                .map(item => item.building))].filter(Boolean).sort(collator.compare);
-            fillSelect(buildingSelect, 'Выберите адрес', otherBuildings.map(name => [name, name]));
-            byId('other-buildings').classList.toggle('hidden', !otherBuildings.length);
             status = '';
         } catch (error) {
             console.error(error);
@@ -537,12 +557,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    function lessonIsInK1(lesson) {
-        return lesson.building === 'K1' || [lesson.address, lesson.building].some(value =>
-            /^(?:ул\.?\s*)?ожешко\s*,?\s*22$/iu.test(String(value ?? '').trim())
-        );
-    }
-
     function timeInMinutes(value) {
         const [hours, minutes] = value.split(':').map(Number);
         return hours * 60 + minutes;
@@ -578,7 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const now = timeInMinutes(time);
 
         const todayInK1 = lessons.filter(lesson => {
-            if (!lessonIsInK1(lesson)) return false;
+            if (lesson.building !== 'K1') return false;
             const date = parseDate(lesson.date_iso) ?? parseDate(lesson.date);
             return date && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === today;
         });
