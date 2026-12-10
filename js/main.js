@@ -70,7 +70,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const floorPlan = byId('floor-plan');
     const floorLink = byId('floor-link');
     const floorStatus = byId('floor-status');
+    const mapContainer = byId('map-container');
+    const mapZoom = byId('map-zoom');
     let fallbackFloorPath = '';
+
+    mapZoom.onclick = () => {
+        const zoomed = mapContainer.classList.toggle('map-zoomed');
+        mapZoom.setAttribute('aria-pressed', String(zoomed));
+        mapZoom.textContent = zoomed ? 'Показать весь план' : 'Увеличить план';
+        mapContainer.scrollLeft = 0;
+    };
 
     function renderFloorPlan() {
         const floor = floorSelect.value;
@@ -105,6 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (byId('nav-map').classList.contains('hidden')) return;
         show('map-view');
         if (!floorPlan.hasAttribute('src')) renderFloorPlan();
+        window.scrollTo(0, 0);
     };
     byId('btn-back-rooms').onclick = () => openSection('buildings');
     byId('btn-back-schedule').onclick = () => {
@@ -421,9 +431,6 @@ document.addEventListener('DOMContentLoaded', () => {
         #map-container:has(.map-room[data-floor="4"]:not(.hidden)) {
             display: block;
             overflow-x: auto;
-        }
-        #map-container .floor-canvas:has(.map-room[data-floor="4"]:not(.hidden)) {
-            min-width: 900px;
         }
         #map-container .map-room[data-floor="4"]:not(.hidden) {
             display: grid;
