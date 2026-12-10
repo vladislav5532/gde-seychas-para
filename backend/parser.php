@@ -8,11 +8,6 @@ if (PHP_SAPI !== 'cli') {
 
 const GRSU_API = 'https://api.grsu.by/1.x/app2/';
 
-// Укажи точные адреса из API для карточек K1–K3.
-$buildingByAddress = [
-    // 'Адрес из API' => 'K1',
-];
-
 function grsu(string $method, array $params = []): array
 {
     static $curl = null;
@@ -142,8 +137,7 @@ function loadGroups(): array
 function loadLessons(
     array $group,
     DateTimeImmutable $start,
-    DateTimeImmutable $end,
-    array $buildings
+    DateTimeImmutable $end
 ): Generator {
     $response = grsu('getGroupSchedule', [
         'groupId' => $group['id'],
@@ -169,7 +163,7 @@ function loadLessons(
 
             yield [
                 '_kind' => 'lesson',
-                'building' => $buildings[$address] ?? $address,
+                'building' => $address,
                 'address' => $address,
                 'day' => (int) $date->format('N'),
                 'date' => $date->format('d.m.Y'),
@@ -237,7 +231,7 @@ try {
     $total = 0;
 
     foreach ($groups as $i => $group) {
-        foreach (loadLessons($group, $start, $end, $buildingByAddress) as $lesson) {
+        foreach (loadLessons($group, $start, $end) as $lesson) {
             $batch[] = $lesson;
             $total++;
 

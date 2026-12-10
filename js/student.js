@@ -1,9 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
     const login = document.getElementById('auth-btn');
     login.onclick = () => { location.href = 'login.html'; };
-    login.title = 'Войти';
-    login.setAttribute('aria-label', 'Войти');
-    login.classList.remove('logged-in');
 
     const cabinet = document.createElement('button');
     cabinet.type = 'button';
@@ -23,9 +20,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>
         <p class="student-status" role="status"></p>
         <dl class="student-details"></dl>
-        <button type="button" class="icon-btn student-schedule" disabled>
-    Расписание моей группы
-</button>
+        <button type="button" class="icon-btn student-schedule" disabled>Расписание моей группы</button>
         <h3>Оценки</h3>
         <ul class="student-grades"></ul>
         <h3>Пропуски</h3>
@@ -59,7 +54,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     cabinet.onclick = async () => {
         status.textContent = 'Загрузка…';
         const scheduleButton = dialog.querySelector('.student-schedule');
-scheduleButton.disabled = true;
+        scheduleButton.disabled = true;
         details.replaceChildren();
         grades.replaceChildren();
         absences.replaceChildren();
@@ -76,23 +71,23 @@ scheduleButton.disabled = true;
             const student = await response.json();
             scheduleButton.disabled = !student.group_name?.trim();
 
-scheduleButton.onclick = async () => {
-    scheduleButton.disabled = true;
-    status.textContent = '';
+            scheduleButton.onclick = async () => {
+                scheduleButton.disabled = true;
+                status.textContent = '';
 
-    try {
-        await window.openMyGroupSchedule(student);
-        dialog.close();
+                try {
+                    await window.openMyGroupSchedule(student);
+                    dialog.close();
 
-        const heading = document.getElementById('schedule-title');
-        heading.tabIndex = -1;
-        heading.focus();
-    } catch (error) {
-        status.textContent = error.message || 'Не удалось открыть расписание группы.';
-    } finally {
-        scheduleButton.disabled = false;
-    }
-};
+                    const heading = document.getElementById('schedule-title');
+                    heading.tabIndex = -1;
+                    heading.focus();
+                } catch (error) {
+                    status.textContent = error.message || 'Не удалось открыть расписание группы.';
+                } finally {
+                    scheduleButton.disabled = false;
+                }
+            };
 
             const fields = [
                 ['ФИО', student.full_name],
@@ -123,8 +118,6 @@ scheduleButton.onclick = async () => {
             const response = await fetch('/api/logout', { method: 'POST' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-            localStorage.removeItem('user');
-            localStorage.removeItem('isLoggedIn');
             location.href = 'index.html';
         } catch {
             status.textContent = 'Не удалось выйти. Попробуй ещё раз.';

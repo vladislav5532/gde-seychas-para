@@ -31,13 +31,10 @@ registrationForm.addEventListener('submit', async (e) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password, group_name })
         });
-        
-        const data = await res.json();
         if (res.ok) {
-            localStorage.setItem('user', JSON.stringify(data));
-            localStorage.setItem('isLoggedIn', 'true');
-            window.location.href = 'index.html'; 
+            window.location.href = 'index.html';
         } else {
+            const data = await res.json();
             alert(data.detail || 'Ошибка регистрации');
         }
     } catch (err) {

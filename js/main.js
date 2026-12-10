@@ -28,33 +28,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let groups = [];
     let status = 'Загрузка расписания…';
     let building = '';
-    let room = '';
     let section = 'buildings';
     let activeView = 'home-view';
     let day = 1;
     let selection = [];
-
-    const authBtn = byId('auth-btn');
-    const storedUser = localStorage.getItem('user');
-    let user;
-    try {
-        user = JSON.parse(storedUser);
-    } catch {
-        user = null;
-    }
-    const loggedIn = user && localStorage.getItem('isLoggedIn') === 'true';
-    if (user) {
-        authBtn.title = loggedIn ? `Выйти (${user.group_name})` : `Войти как ${user.group_name}`;
-        authBtn.classList.toggle('logged-in', loggedIn);
-    }
-    authBtn.onclick = () => {
-        if (!user) {
-            location.href = 'login.html';
-            return;
-        }
-        localStorage.setItem('isLoggedIn', String(!loggedIn));
-        location.reload();
-    };
 
     function show(view) {
         activeView = view;
@@ -93,7 +70,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const floorStatus = byId('floor-status');
     const mapContainer = byId('map-container');
     const mapZoom = byId('map-zoom');
-    let fallbackFloorPath = '';
 
     mapZoom.onclick = () => {
         const zoomed = mapContainer.classList.toggle('map-zoomed');
@@ -104,8 +80,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderFloorPlan() {
         const floor = floorSelect.value;
-        const path = `images/floor-${floor}.png`;
-        fallbackFloorPath = `images/floor-${floor}.jpg`;
+        const path = `images/floor-${floor}.jpg`;
+        mapRooms.forEach(marker => marker.classList.add('hidden'));
         floorLink.classList.add('hidden');
         floorStatus.textContent = 'Загрузка схемы…';
         floorPlan.alt = `Схема корпуса K1, этаж ${floor}. Открыть в полном размере`;
@@ -114,18 +90,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     floorPlan.onload = () => {
-        fallbackFloorPath = '';
         floorLink.classList.remove('hidden');
         floorStatus.textContent = '';
     };
     floorPlan.onerror = () => {
-        if (fallbackFloorPath) {
-            const path = fallbackFloorPath;
-            fallbackFloorPath = '';
-            floorLink.href = path;
-            floorPlan.src = path;
-            return;
-        }
         floorLink.classList.add('hidden');
         floorStatus.textContent = `Схема ${floorSelect.value}-го этажа пока недоступна.`;
     };
@@ -177,9 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'room-card';
             card.textContent = `Ауд. ${name}`;
             card.onclick = () => {
-                room = name;
-                openSchedule(`Аудитория ${room} · ${featuredAddresses.get(building) ?? building}`,
-                    lessons.filter(item => item.building === building && String(item.room) === room));
+                openSchedule(`Аудитория ${name} · ${featuredAddresses.get(building) ?? building}`,
+                    lessons.filter(item => item.building === building && String(item.room) === name));
             };
             container.append(card);
         }
@@ -318,9 +285,8 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'schedule-card';
             const time = document.createElement('div');
             time.className = 'schedule-time';
-            time.textContent = [item.time, item.date].filter(Boolean).join(' · ');;
+            time.textContent = [item.time, item.date].filter(Boolean).join(' · ');
             const info = document.createElement('div');
-            info.className = 'schedule-info';
             const subject = document.createElement('h3');
             subject.textContent = item.subject;
             const details = document.createElement('p');
@@ -474,52 +440,22 @@ document.addEventListener('DOMContentLoaded', () => {
         '4': { rooms: fourthFloorRooms, walls: [179, 92.5, 1945.5, 686] }
     };
 
-    const fourthFloorStyle = document.createElement('style');
-    fourthFloorStyle.textContent = `
-        #map-container:has(.map-room[data-floor="4"]:not(.hidden)) {
-            display: block;
-            overflow-x: auto;
-        }
-        #map-container .map-room[data-floor="4"]:not(.hidden) {
-            display: grid;
-            place-items: center;
-            width: var(--room-w);
-            height: var(--room-h);
-            min-width: 0;
-            min-height: 0;
-            padding: 0;
-            border: 0;
-            border-radius: 3px;
-            background: #e6f3f8;
-            color: #07597a;
-            font: 700 16px/1 Arial, sans-serif;
-            white-space: nowrap;
-        }
-        #map-container .map-room[data-floor="4"]:not(.hidden):is(:hover, :focus-visible) {
-            background: #d1ebf6;
-            outline: 2px solid #0284c7;
-            outline-offset: -2px;
-        }
-    `;
-    document.head.append(fourthFloorStyle);
-
     const floorCanvas = floorPlan.closest('.floor-canvas');
-    for (const number of Object.keys(fourthFloorRooms)) {
-        const marker = document.createElement('button');
-        marker.type = 'button';
-        marker.className = 'map-room hidden';
-        marker.dataset.floor = '4';
-        marker.dataset.room = number;
-        marker.textContent = number;
-        marker.setAttribute('aria-label', `Аудитория ${number}. Пара сейчас`);
-        marker.setAttribute('aria-haspopup', 'dialog');
-        floorCanvas.append(marker);
+    const mapRooms = [];
+    for (const [floor, { rooms }] of Object.entries(floorLayouts)) {
+        for (const number of Object.keys(rooms)) {
+            const marker = document.createElement('button');
+            marker.type = 'button';
+            marker.className = 'map-room hidden';
+            marker.dataset.floor = floor;
+            marker.dataset.room = number;
+            marker.textContent = number;
+            marker.setAttribute('aria-label', `Аудитория ${number}. Пара сейчас`);
+            marker.setAttribute('aria-haspopup', 'dialog');
+            floorCanvas.append(marker);
+            mapRooms.push(marker);
+        }
     }
-
-    const mapRooms = document.querySelectorAll('#map-container .map-room');
-    floorSelect.addEventListener('change', () => {
-        mapRooms.forEach(marker => marker.classList.add('hidden'));
-    });
 
     function alignFloorRooms() {
         const floor = floorSelect.value;
@@ -574,16 +510,11 @@ document.addEventListener('DOMContentLoaded', () => {
             marker.style.setProperty('--room-y', percent(top + ((y1 + y2) / 2 - refTop) * yScale));
             marker.style.setProperty('--room-w', percent((x2 - x1) * xScale));
             marker.style.setProperty('--room-h', percent((y2 - y1) * yScale));
+            marker.classList.remove('hidden');
         });
     }
 
-    floorPlan.addEventListener('load', () => {
-        alignFloorRooms();
-
-        mapRooms.forEach(marker => {
-            marker.classList.toggle('hidden', marker.dataset.floor !== floorSelect.value);
-        });
-    });
+    floorPlan.addEventListener('load', alignFloorRooms);
 
     function timeInMinutes(value) {
         const [hours, minutes] = value.split(':').map(Number);

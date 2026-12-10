@@ -56,9 +56,9 @@ try {
     require __DIR__ . '/db.php';
     require_once __DIR__ . '/student.php';
 
-if (routeStudent($path, $method, $usersCollection, $scheduleCollection)) {
-    exit;
-}
+    if (routeStudent($path, $method, $usersCollection, $scheduleCollection)) {
+        exit;
+    }
 
     if ($method === 'GET' && $path === '/api/schedule') {
         $groupFilter = ['_kind' => 'group'];
@@ -134,7 +134,7 @@ if (routeStudent($path, $method, $usersCollection, $scheduleCollection)) {
                 'password' => $passwordHash,
                 'group_name' => $group,
             ]);
-signInStudent($data['email']);
+            signInStudent($data['email']);
             jsonResponse(['email' => $data['email'], 'group_name' => $group]);
             exit;
         }
@@ -143,14 +143,10 @@ signInStudent($data['email']);
             jsonResponse(['detail' => 'Неверный email или пароль'], 401);
             exit;
         }
-signInStudent((string) $user['email']);
+        signInStudent((string) $user['email']);
         jsonResponse(['email' => $user['email'], 'group_name' => $user['group_name']]);
         exit;
     }
-
-
-
-
     jsonResponse(['detail' => 'Маршрут не найден'], 404);
 } catch (Throwable $error) {
     error_log($error->getMessage());
