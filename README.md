@@ -45,3 +45,21 @@
 Бэкенд: FastAPI (Python) для отдачи данных о расписании. 
 
 База и авторизация: Supabase. 
+
+## Расписание на компьютере с Windows
+
+С запущенной локальной MongoDB выполни в папке проекта:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-schedule.ps1
+```
+
+Скрипт загружает расписание ГрГУ на текущую и следующую недели и настраивает ежедневное обновление в 06:00 по местному времени Windows. Задача выполняется во время сеанса пользователя. Если расписание уже загружено, параметр `-SkipImport` позволяет настроить только задачу.
+
+Чтобы запустить сайт:
+
+```powershell
+.\backend\php\php.exe -c .\backend\php\php.ini -S localhost:8000 backend/router.php
+```
+
+Открой в браузере [http://localhost:8000/index.html](http://localhost:8000/index.html).

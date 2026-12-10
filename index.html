@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Где сейчас пара?</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/group-picker.js" defer></script>
     <script src="js/main.js" defer></script>
     <script src="js/student.js" defer></script>
 </head>
@@ -41,6 +42,8 @@
             <button type="button" class="day-btn" id="section-groups" aria-pressed="false">Расписание групп</button>
         </nav>
 
+        <p id="schedule-update" class="status" hidden>Расписание обновлено <time id="schedule-updated-at"></time></p>
+
         <section id="home-view" class="view-section" aria-label="Корпуса">
             <div class="buildings-grid">
                 <button type="button" class="building-card" data-building="K1" data-address="ул. Ожешко, 22">
@@ -74,13 +77,26 @@
         <section id="groups-view" class="view-section hidden" aria-label="Выбор группы">
             <div class="group-controls">
                 <label>
+                    Факультет
+                    <select id="faculty-select" class="floor-select" disabled></select>
+                </label>
+                <label>
                     Курс
                     <select id="course-select" class="floor-select" disabled></select>
                 </label>
-                <label>
-                    Группа
-                    <select id="group-select" class="floor-select" disabled></select>
-                </label>
+                <div>
+                    <label for="schedule-group-search">Группа</label>
+                    <div class="group-picker" id="schedule-group-picker">
+                        <input type="text" id="schedule-group-search" class="floor-select" role="combobox"
+                            aria-expanded="false" aria-autocomplete="list" aria-controls="schedule-group-options"
+                            placeholder="Загрузка групп…" autocomplete="off" spellcheck="false" disabled>
+                        <span class="group-picker-chevron" aria-hidden="true"></span>
+                        <div class="group-picker-popup" hidden>
+                            <ul id="schedule-group-options" class="group-picker-list" role="listbox" aria-label="Группы"></ul>
+                            <div class="group-picker-status" role="status" hidden></div>
+                        </div>
+                    </div>
+                </div>
             </div>
             <p id="groups-status" class="status" role="status"></p>
         </section>

@@ -220,9 +220,87 @@ button {
     font-weight: 700;
 }
 
-.group-controls label {
+.group-controls > * {
     flex: 1 1 240px;
     min-width: 0;
+}
+
+#schedule-update {
+    margin: -12px 0 16px;
+    font-size: 0.875rem;
+}
+
+.group-picker {
+    position: relative;
+}
+
+.group-controls .group-picker {
+    margin-top: 6px;
+}
+
+.group-picker input[role="combobox"] {
+    width: 100%;
+    margin-top: 0;
+    padding-right: 36px;
+}
+
+.group-picker input::placeholder {
+    color: var(--text-main);
+    opacity: 1;
+}
+
+.group-picker input:disabled::placeholder {
+    color: var(--text-muted);
+}
+
+.group-picker-chevron {
+    position: absolute;
+    top: 17px;
+    right: 12px;
+    width: 8px;
+    height: 8px;
+    border: solid var(--text-main);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+.group-picker-popup {
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #111b2e;
+}
+
+.group-picker-list {
+    max-height: min(240px, 40vh);
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.group-picker-list li,
+.group-picker-status {
+    padding: 8px 12px;
+}
+
+.group-picker-list li {
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.group-picker-list li:hover,
+.group-picker-list li[data-active] {
+    background: #273854;
+}
+
+.group-picker-status {
+    color: var(--text-muted);
 }
 
 .floor-select {

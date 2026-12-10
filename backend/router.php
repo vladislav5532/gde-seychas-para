@@ -11,7 +11,7 @@ if ($path === '/') {
 $publicPages = ['/index.html', '/login.html', '/register.html', '/css/style.css'];
 
 if (in_array($path, $publicPages, true)
-    || preg_match('~^/js/(main|login|reg|student)\.js$~D', $path)
+    || preg_match('~^/js/(main|login|reg|student|group-picker)\.js$~D', $path)
     || preg_match('~^/images/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp|svg)$~Di', $path)
 ) {
     return false;

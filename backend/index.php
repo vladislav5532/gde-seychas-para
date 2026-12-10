@@ -62,12 +62,26 @@ if (routeStudent($path, $method, $usersCollection)) {
 
     if ($method === 'GET' && $path === '/api/schedule') {
         $groupFilter = ['_kind' => 'group'];
+        $lessonFilter = ['_kind' => ['$nin' => ['group', 'import']]];
         $projection = ['projection' => ['_id' => 0, '_kind' => 0]];
-        $lessons = $scheduleCollection->find(['_kind' => ['$ne' => 'group']], $projection);
+        $lessons = $scheduleCollection->find($lessonFilter, $projection);
 
         if ($scheduleCollection->findOne($groupFilter) === null) {
             writeJsonArray($lessons);
             exit;
+        }
+
+        $import = $scheduleCollection->findOne(['_kind' => 'import']);
+        $updatedAt = $import['updated_at'] ?? null;
+        if ($updatedAt === null) {
+            $lastLesson = $scheduleCollection->findOne($lessonFilter, [
+                'projection' => ['_id' => 1],
+                'sort' => ['_id' => -1],
+            ]);
+            $lastId = $lastLesson['_id'] ?? null;
+            if ($lastId instanceof MongoDB\BSON\ObjectId) {
+                $updatedAt = gmdate(DATE_ATOM, $lastId->getTimestamp());
+            }
         }
 
         $groups = $scheduleCollection->find($groupFilter, $projection);
@@ -75,6 +89,7 @@ if (routeStudent($path, $method, $usersCollection)) {
         writeJsonArray($groups);
         echo ',"lessons":';
         writeJsonArray($lessons);
+        echo ',"updated_at":', json_encode($updatedAt, JSON_FLAGS);
         echo '}';
         exit;
     }

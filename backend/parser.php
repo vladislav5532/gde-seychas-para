@@ -192,6 +192,12 @@ $staging = null;
 try {
     require __DIR__ . '/db.php';
 
+    $lockPath = sys_get_temp_dir() . '/grsu-schedule-' . hash('sha256', __DIR__) . '.lock';
+    $importLock = fopen($lockPath, 'c');
+    if ($importLock === false || !flock($importLock, LOCK_EX | LOCK_NB)) {
+        throw new RuntimeException('Не удалось получить блокировку импорта. Возможно, расписание уже обновляется.');
+    }
+
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Minsk'));
     $firstMonday = $today->modify('monday this week');
     $argument = $argv[1] ?? '--weeks=2';
@@ -255,6 +261,7 @@ try {
     }
 
     $staging->createIndex(['_kind' => 1]);
+    $staging->insertOne(['_kind' => 'import', 'updated_at' => gmdate(DATE_ATOM)]);
 
     $manager->executeWriteCommand('admin', new MongoDB\Driver\Command([
         'renameCollection' => $database . '.' . $stagingName,

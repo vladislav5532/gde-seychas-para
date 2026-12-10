@@ -1,7 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
     const byId = id => document.getElementById(id);
+    const facultySelect = byId('faculty-select');
     const courseSelect = byId('course-select');
-    const groupSelect = byId('group-select');
+    const groupPicker = createGroupPicker(byId('schedule-group-picker'), { onSelect: openGroupSchedule });
     const weekSelect = byId('week-select');
     const dayButtons = [...document.querySelectorAll('.days-nav .day-btn')];
     const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -75,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
             button.classList.toggle('active', section === name);
             button.setAttribute('aria-pressed', String(section === name));
         }
-        groupSelect.value = '';
+        groupPicker.clear();
         show(section === 'buildings' ? 'home-view' : 'groups-view');
     }
 
@@ -134,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     byId('btn-back-rooms').onclick = () => openSection('buildings');
     byId('btn-back-schedule').onclick = () => {
-        if (section === 'groups') groupSelect.value = '';
+        if (section === 'groups') groupPicker.clear();
         show(section === 'groups' ? 'groups-view' : 'rooms-view');
     };
 
@@ -204,25 +205,32 @@ document.addEventListener('DOMContentLoaded', () => {
     byId('other-buildings').classList.remove('hidden');
 
     function renderGroupOptions() {
-        const available = groups.filter(group => String(group.course ?? 'unknown') === courseSelect.value);
-        const repeated = new Set(available.filter((group, index) =>
-            available.findIndex(other => other.title === group.title) !== index).map(group => group.title));
-        fillSelect(groupSelect, 'Выберите группу', available.map(group => [
-            group.id, repeated.has(group.title)
+        const available = groups.filter(group =>
+            (!facultySelect.value || group.faculty === facultySelect.value)
+            && (!courseSelect.value || String(group.course ?? 'unknown') === courseSelect.value)
+        );
+        const titleCounts = new Map();
+        for (const { title } of available) {
+            titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+        }
+        groupPicker.setOptions(available.map(group => ({
+            value: String(group.id),
+            label: titleCounts.get(group.title) > 1
                 ? [group.title, group.faculty, group.department, `№ ${group.id}`].filter(Boolean).join(' · ')
                 : group.title
-        ]));
-        groupSelect.disabled = !available.length;
+        })));
     }
 
+    facultySelect.onchange = renderGroupOptions;
     courseSelect.onchange = renderGroupOptions;
-    groupSelect.onchange = () => {
-        const group = groups.find(item => String(item.id) === groupSelect.value);
+
+    function openGroupSchedule(groupId) {
+        const group = groups.find(item => String(item.id) === groupId);
         if (!group) return;
         openSchedule(`Расписание — ${group.title}`, lessons.filter(item =>
             item.group_id == null ? baseGroup(item.group) === group.title : String(item.group_id) === String(group.id)
         ));
-    };
+    }
 
     function parseDate(value) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return new Date(`${value}T00:00:00Z`);
@@ -322,8 +330,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function loadData() {
         byId('groups-status').textContent = status;
-        courseSelect.disabled = true;
-        fillSelect(courseSelect, 'Выберите курс', []);
+        fillSelect(facultySelect, 'Все факультеты', []);
+        fillSelect(courseSelect, 'Все курсы', []);
         try {
             const response = await fetch('/api/schedule', { cache: 'no-cache' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -366,14 +374,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 return { ...group, course: inferredCourse >= 1 && inferredCourse <= 6 ? inferredCourse : null };
             });
             groups.sort((a, b) => collator.compare(a.title, b.title));
+            const faculties = [...new Set(groups.map(group => group.faculty).filter(Boolean))].sort(collator.compare);
+            fillSelect(facultySelect, 'Все факультеты', faculties.map(faculty => [faculty, faculty]));
+            facultySelect.disabled = !faculties.length;
             const courses = [...new Set(groups.map(group => group.course ?? 'unknown'))].sort(collator.compare);
-            fillSelect(courseSelect, 'Выберите курс', courses.map(course => [
+            fillSelect(courseSelect, 'Все курсы', courses.map(course => [
                 course, course === 'unknown' ? 'Курс не указан' : `${course} курс`
             ]));
             courseSelect.disabled = !courses.length;
+            renderGroupOptions();
+            if (snapshot.updated_at) {
+                const updatedAt = new Date(snapshot.updated_at);
+                if (!Number.isNaN(+updatedAt)) {
+                    const time = byId('schedule-updated-at');
+                    time.dateTime = updatedAt.toISOString();
+                    time.textContent = new Intl.DateTimeFormat('ru-BY', {
+                        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Minsk'
+                    }).format(updatedAt);
+                    byId('schedule-update').hidden = false;
+                }
+            }
             status = '';
         } catch (error) {
             console.error(error);
+            groupPicker.setOptions([], 'Расписание недоступно');
             status = 'Не удалось загрузить расписание.';
         }
         byId('groups-status').textContent = status || (groups.length ? '' : 'Группы не найдены.');
@@ -788,9 +812,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const group = matches[0];
         openSection('groups');
+        facultySelect.value = group.faculty ?? '';
         courseSelect.value = String(group.course ?? 'unknown');
         renderGroupOptions();
-        groupSelect.value = String(group.id);
-        groupSelect.dispatchEvent(new Event('change'));
+        openGroupSchedule(String(group.id));
     };
 });

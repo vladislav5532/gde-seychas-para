@@ -4,7 +4,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     const password = document.getElementById('password').value;
 
     try {
-        const res = await fetch('http://localhost:8000/api/login', {
+        const res = await fetch('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password })
@@ -20,6 +20,6 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
         }
     } catch (err) {
         console.error('Ошибка:', err);
-        alert('Сервер недоступен. Проверьте, запущен ли PHP-сервер на порту 8000.');
+        alert('Сервер недоступен. Проверьте, запущен ли PHP-сервер.');
     }
 });
