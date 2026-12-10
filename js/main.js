@@ -30,11 +30,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let building = '';
     let section = 'buildings';
     let activeView = 'home-view';
+    let viewRevision = 0;
+    let restoringRevision = null;
     let day = 1;
     let selection = [];
+    let scheduleTarget = '';
+    const viewStorageKey = 'grsu-active-view';
 
     function show(view) {
         activeView = view;
+        viewRevision++;
         document.querySelectorAll('.view-section').forEach(panel => {
             panel.classList.toggle('hidden', panel.id !== view);
         });
@@ -144,12 +149,16 @@ document.addEventListener('DOMContentLoaded', () => {
             card.type = 'button';
             card.className = 'room-card';
             card.textContent = `Ауд. ${name}`;
-            card.onclick = () => {
-                openSchedule(`Аудитория ${name} · ${featuredAddresses.get(building) ?? building}`,
-                    lessons.filter(item => item.building === building && String(item.room) === name));
-            };
+            card.onclick = () => openRoomSchedule(name);
             container.append(card);
         }
+    }
+
+    function openRoomSchedule(name, rememberedDate) {
+        const records = lessons.filter(item => item.building === building && String(item.room) === name);
+        if (!records.length) return;
+        openSchedule(`Аудитория ${name} · ${featuredAddresses.get(building) ?? building}`,
+            records, name, rememberedDate);
     }
 
     function baseGroup(name) {
@@ -195,12 +204,12 @@ document.addEventListener('DOMContentLoaded', () => {
     facultySelect.onchange = renderGroupOptions;
     courseSelect.onchange = renderGroupOptions;
 
-    function openGroupSchedule(groupId) {
+    function openGroupSchedule(groupId, rememberedDate) {
         const group = groups.find(item => String(item.id) === groupId);
         if (!group) return;
         openSchedule(`Расписание — ${group.title}`, lessons.filter(item =>
             item.group_id == null ? baseGroup(item.group) === group.title : String(item.group_id) === String(group.id)
-        ));
+        ), groupId, rememberedDate);
     }
 
     function parseDate(value) {
@@ -222,8 +231,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return date && !Number.isNaN(+date) ? iso(offsetDate(date, -((date.getUTCDay() + 6) % 7))) : '';
     }
 
-    function openSchedule(title, records) {
+    function openSchedule(title, records, target, rememberedDate) {
         selection = records;
+        scheduleTarget = target;
         byId('schedule-title').textContent = title;
         byId('btn-back-schedule').textContent = section === 'groups' ? 'Назад к выбору группы' : 'Назад к аудиториям';
         const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' }).format(new Date());
@@ -241,6 +251,14 @@ document.addEventListener('DOMContentLoaded', () => {
             ? currentWeek
             : weeksWithLessons.find(key => key > currentWeek) ?? weeksWithLessons.at(-1) ?? currentWeek;
         show('schedule-view');
+        if (rememberedDate && entries.some(([key]) => key === rememberedDate.week)) {
+            weekSelect.value = rememberedDate.week;
+            if (Number.isInteger(rememberedDate.day) && dayNames[rememberedDate.day - 1]) {
+                day = rememberedDate.day;
+                renderSchedule();
+                return;
+            }
+        }
         pickDay();
     }
 
@@ -752,4 +770,71 @@ document.addEventListener('DOMContentLoaded', () => {
         renderGroupOptions();
         openGroupSchedule(String(group.id));
     };
+
+    window.addEventListener('pagehide', () => {
+        if (restoringRevision === viewRevision) return;
+        try {
+            sessionStorage.setItem(viewStorageKey, JSON.stringify({
+                view: activeView,
+                section,
+                building,
+                faculty: facultySelect.value,
+                course: courseSelect.value,
+                target: scheduleTarget,
+                week: weekSelect.value,
+                day,
+                floor: floorSelect.value,
+                zoomed: mapContainer.classList.contains('map-zoomed')
+            }));
+        } catch {
+            // Сайт остаётся доступен, если хранилище вкладки отключено.
+        }
+    });
+
+    async function restoreView() {
+        if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
+
+        let saved;
+        try {
+            saved = JSON.parse(sessionStorage.getItem(viewStorageKey));
+        } catch {
+            return;
+        }
+        if (!saved) return;
+
+        const showSchedule = saved.view === 'schedule-view';
+        if (saved.view === 'map-view' || saved.view === 'rooms-view' || (showSchedule && saved.section === 'buildings')) {
+            const card = buildingCards.find(item => item.dataset.building === saved.building);
+            const other = buildingOptions.find(([address]) => address === saved.building);
+            if (card) card.click();
+            else if (other) openBuilding(...other);
+            else return;
+
+            if (saved.view === 'map-view' && building === 'K1') {
+                if (Object.hasOwn(floorLayouts, saved.floor)) floorSelect.value = saved.floor;
+                if (saved.zoomed) mapZoom.click();
+                byId('nav-map').click();
+            }
+        } else if (saved.section === 'groups') {
+            openSection('groups');
+        }
+
+        restoringRevision = viewRevision;
+        try {
+            await scheduleReady;
+            if (restoringRevision !== viewRevision) return;
+
+            facultySelect.value = [...facultySelect.options].some(option => option.value === saved.faculty) ? saved.faculty : '';
+            courseSelect.value = [...courseSelect.options].some(option => option.value === saved.course) ? saved.course : '';
+            renderGroupOptions();
+            if (showSchedule && saved.target) {
+                if (saved.section === 'groups') openGroupSchedule(saved.target, saved);
+                else openRoomSchedule(saved.target, saved);
+            }
+        } finally {
+            restoringRevision = null;
+        }
+    }
+
+    restoreView();
 });
